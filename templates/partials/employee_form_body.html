@@ -1,0 +1,58 @@
+{# ส่วนฟอร์มเพิ่ม/แก้ไขพนักงาน ใช้ร่วมกัน 2 ที่ (แบบเดียวกับ request_form_body.html):
+   - employee_form.html (เปิดลิงก์ตรง /employees/add, /employees/edit/<id>)
+   - popup <dialog> ในหน้า employees.html (modal=True)
+   e = ค่าปัจจุบันของฟอร์ม, errors = {ชื่อช่อง: ข้อความ} #}
+{% macro field_error(name) %}
+  {% if errors[name] %}<p id="{{ name }}-error" class="mt-1.5 text-sm text-red-600">{{ errors[name] }}</p>{% endif %}
+{% endmacro %}
+{% macro err_attrs(name) %}{% if errors[name] %}aria-invalid="true" aria-describedby="{{ name }}-error"{% endif %}{% endmacro %}
+
+{% if modal %}
+<div class="mb-5 pr-8">
+  <h2 id="form-dialog-title" class="text-lg font-semibold">{{ title }}</h2>
+  <p class="mt-1 text-sm text-gray-500">ช่องที่มีเครื่องหมาย <span class="text-red-600">*</span> จำเป็นต้องกรอก</p>
+</div>
+{% include "partials/flash.html" %}
+{% endif %}
+
+{% if errors %}
+<div class="mb-4 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">
+  กรุณาตรวจสอบข้อมูลที่ไม่ถูกต้องด้านล่าง
+</div>
+{% endif %}
+
+<form method="post" action="{{ request.path }}" class="{{ 'space-y-5' if modal else 'card space-y-5 p-6' }}" novalidate>
+  <div>
+    <label for="full_name" class="label">ชื่อ-นามสกุล <span class="text-red-600">*</span></label>
+    <input type="text" id="full_name" name="full_name" value="{{ e.full_name or '' }}" autocomplete="name"
+           class="input {{ 'input-error' if errors.full_name }}" {{ err_attrs('full_name') }}>
+    {{ field_error('full_name') }}
+  </div>
+
+  <div>
+    <label for="department" class="label">หน่วยงาน / แผนก</label>
+    <input type="text" id="department" name="department" value="{{ e.department or '' }}"
+           class="input" placeholder="เช่น คณะเทคโนโลยีสารสนเทศ">
+  </div>
+
+  <div class="grid gap-5 sm:grid-cols-2">
+    <div>
+      <label for="phone" class="label">เบอร์โทร</label>
+      <input type="tel" id="phone" name="phone" value="{{ e.phone or '' }}" autocomplete="tel"
+             class="input" placeholder="เช่น 081-234-5678">
+    </div>
+
+    <div>
+      <label for="email" class="label">อีเมล</label>
+      <input type="email" id="email" name="email" value="{{ e.email or '' }}" autocomplete="email"
+             class="input {{ 'input-error' if errors.email }}" {{ err_attrs('email') }}>
+      {% if errors.email %}{{ field_error('email') }}
+      {% else %}<p class="mt-1.5 text-xs text-gray-500">ห้ามซ้ำกับพนักงานคนอื่น</p>{% endif %}
+    </div>
+  </div>
+
+  <div class="flex justify-end gap-2 border-t border-gray-100 pt-5">
+    <a href="{{ url_for('employee_list') }}" class="btn btn-secondary" data-close-dialog>ยกเลิก</a>
+    <button type="submit" class="btn btn-primary">บันทึก</button>
+  </div>
+</form>

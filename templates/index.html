@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<div class="mb-6 flex flex-wrap items-center justify-between gap-3">
+  <div>
+    <h1 class="text-xl font-semibold">Dashboard</h1>
+    <p class="mt-1 text-sm text-gray-500">ภาพรวมงานแจ้งซ่อมอุปกรณ์ในอาคาร</p>
+  </div>
+  <a href="{{ url_for('request_list', new=1) }}" class="btn btn-primary">แจ้งซ่อมใหม่</a>
+</div>
+
+{# การ์ดสรุป: กดแล้วไปหน้ารายการที่กรองตามสถานะนั้น #}
+<div class="mb-8 grid grid-cols-2 gap-3 lg:grid-cols-4">
+  <a href="{{ url_for('request_list') }}" class="card p-4 hover:border-gray-300">
+    <div class="text-sm text-gray-500">ทั้งหมด</div>
+    <div class="mt-1 text-2xl font-semibold">{{ total }}</div>
+  </a>
+  {% for status, count in counts.items() %}
+  <a href="{{ url_for('request_list', status=status) }}" class="card p-4 hover:border-gray-300">
+    <div class="text-sm text-gray-500">{{ STATUS_LABELS[status] }}</div>
+    <div class="mt-1 text-2xl font-semibold">{{ count }}</div>
+  </a>
+  {% endfor %}
+</div>
+
+<div class="mb-3 flex items-center justify-between">
+  <h2 class="text-base font-semibold">ใบแจ้งซ่อมล่าสุด</h2>
+  {% if requests %}<a href="{{ url_for('request_list') }}" class="text-sm text-indigo-600 hover:underline">ดูทั้งหมด</a>{% endif %}
+</div>
+{% set show_actions = false %}
+{% set filtered = false %}
+{% include "partials/request_table.html" %}
+{% endblock %}

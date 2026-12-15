@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}อุปกรณ์{% endblock %}
+{% block content %}
+{% set asset_badge = {
+  'Active': 'bg-green-50 text-green-700 ring-green-600/20',
+  'Broken': 'bg-red-50 text-red-700 ring-red-600/20',
+  'Retired': 'bg-gray-50 text-gray-600 ring-gray-500/20',
+} %}
+<div class="mb-6">
+  <h1 class="text-xl font-semibold">อุปกรณ์</h1>
+  <p class="mt-1 text-sm text-gray-500">ทั้งหมด {{ assets|length }} รายการ เรียงตามจำนวนครั้งที่แจ้งซ่อม</p>
+</div>
+
+<div class="card relative overflow-hidden">  {# relative: กัน .sr-only (absolute) ในหัวตารางหลุดออกนอกกรอบ #}
+  {% if assets %}
+  <div class="overflow-x-auto">
+    <table class="min-w-full divide-y divide-gray-200">
+      <thead class="bg-gray-50">
+        <tr>
+          <th class="th">รหัส</th>
+          <th class="th">ชื่ออุปกรณ์</th>
+          <th class="th">ประเภท</th>
+          <th class="th">หมายเลขซีเรียล</th>
+          <th class="th">ห้อง</th>
+          <th class="th">อาคาร</th>
+          <th class="th">สถานะ</th>
+          <th class="th text-right">แจ้งซ่อม (ครั้ง)</th>
+          <th class="th"><span class="sr-only">จัดการ</span></th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-gray-100">
+        {% for a in assets %}
+        {% set retired = a.status == 'Retired' %}
+        <tr class="hover:bg-gray-50">
+          <td class="td whitespace-nowrap text-gray-500">#{{ a.asset_id }}</td>
+          <td class="td min-w-48 {{ 'text-gray-500' if retired else 'font-medium text-gray-900' }}">{{ a.asset_name }}</td>
+          <td class="td whitespace-nowrap">{{ a.category_name }}</td>
+          <td class="td whitespace-nowrap font-mono text-xs">{{ a.serial_number or '-' }}</td>
+          <td class="td whitespace-nowrap">{{ a.room_number }}</td>
+          <td class="td whitespace-nowrap">{{ a.building_name }}</td>
+          <td class="td"><span class="badge {{ asset_badge[a.status] }}">{{ ASSET_STATUS_LABELS[a.status] }}</span></td>
+          <td class="td text-right tabular-nums {{ 'font-medium text-gray-900' if a.request_count > 1 else '' }}">{{ a.request_count }}</td>
+          <td class="td whitespace-nowrap text-right">
+            {% if retired %}
+            <form method="post" action="{{ url_for('asset_restore', asset_id=a.asset_id) }}" class="inline">
+              <button type="submit" class="btn btn-secondary btn-sm">กลับมาใช้งาน</button>
+            </form>
+            {% else %}
+            {# ถ้ามีงานค้าง server จะไม่ยอมและแจ้งผ่าน flash; title บอกล่วงหน้าเมื่อชี้ที่ปุ่ม #}
+            <form method="post" action="{{ url_for('asset_retire', asset_id=a.asset_id) }}" class="inline"
+                  data-confirm="ต้องการเลิกใช้งาน {{ a.asset_name }} ใช่หรือไม่? อุปกรณ์นี้จะไม่แสดงในฟอร์มแจ้งซ่อม แต่ประวัติการซ่อมยังอยู่ และนำกลับมาใช้งานได้ภายหลัง"
+                  onsubmit="return confirm(this.dataset.confirm);">
+              <button type="submit" class="btn btn-sm border border-gray-300 bg-white text-red-600 hover:bg-red-50"
+                      {% if a.open_count %}title="ยังมีใบแจ้งซ่อมที่ยังไม่เสร็จ {{ a.open_count }} ใบ"{% endif %}>เลิกใช้งาน</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="px-6 py-14 text-center">
+    <p class="text-sm font-medium text-gray-900">ยังไม่มีอุปกรณ์ในระบบ</p>
+    <p class="mt-1 text-sm text-gray-500">เพิ่มข้อมูลอุปกรณ์ได้ด้วยการรัน scripts/init_db.py</p>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

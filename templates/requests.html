@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}ใบแจ้งซ่อม{% endblock %}
+{% block content %}
+{% set filtered = q or status %}
+<div class="mb-6 flex flex-wrap items-center justify-between gap-3">
+  <div>
+    <h1 class="text-xl font-semibold">ใบแจ้งซ่อม</h1>
+    <p class="mt-1 text-sm text-gray-500">
+      {% if filtered %}พบ {{ requests|length }} รายการ{% else %}ทั้งหมด {{ requests|length }} รายการ{% endif %}
+    </p>
+  </div>
+  <a href="{{ url_for('request_add') }}" class="btn btn-primary" data-modal-form>แจ้งซ่อมใหม่</a>
+</div>
+
+<form method="get" action="{{ url_for('request_list') }}" class="mb-4 flex flex-col gap-2 sm:flex-row" role="search">
+  <label for="q" class="sr-only">ค้นหา</label>
+  <input type="search" id="q" name="q" value="{{ q }}" class="input sm:flex-1"
+         placeholder="ค้นหาจากปัญหา อุปกรณ์ ห้อง อาคาร ผู้แจ้ง หรือช่าง">
+  {# id ไม่ใช้ "status" เพราะซ้ำกับช่องสถานะในฟอร์ม popup #}
+  <label for="status-filter" class="sr-only">สถานะ</label>
+  <select id="status-filter" name="status" class="input sm:w-48" onchange="this.form.submit()">
+    <option value="">ทุกสถานะ</option>
+    {% for s in statuses %}
+    <option value="{{ s }}" {% if s == status %}selected{% endif %}>{{ STATUS_LABELS[s] }}</option>
+    {% endfor %}
+  </select>
+  <div class="flex gap-2">
+    <button type="submit" class="btn btn-secondary flex-1 sm:flex-none">ค้นหา</button>
+    {% if filtered %}<a href="{{ url_for('request_list') }}" class="btn btn-secondary flex-1 sm:flex-none">ล้างตัวกรอง</a>{% endif %}
+  </div>
+</form>
+
+{% set show_actions = true %}
+{% include "partials/request_table.html" %}
+
+{% include "partials/request_form_script.html" %}
+{% set dialog_new_url = url_for('request_add') %}
+{% include "partials/form_dialog.html" %}
+{% endblock %}

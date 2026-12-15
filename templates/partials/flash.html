@@ -1,0 +1,19 @@
+{% with messages = get_flashed_messages(with_categories=true) %}
+{% if messages %}
+<div id="flash-messages" class="mb-6 space-y-2" role="status" aria-live="polite">
+  {% for category, message in messages %}
+  <div class="flash rounded-md border px-4 py-3 text-sm transition-opacity duration-300
+              {{ 'border-red-200 bg-red-50 text-red-800' if category == 'error' else 'border-green-200 bg-green-50 text-green-800' }}">
+    {{ message }}
+  </div>
+  {% endfor %}
+</div>
+<script>
+  // ซ่อนข้อความแจ้งเตือนเองหลัง 3 วินาที
+  setTimeout(function () {
+    document.querySelectorAll('.flash').forEach(function (el) { el.style.opacity = '0'; });
+    setTimeout(function () { document.getElementById('flash-messages').remove(); }, 300);
+  }, 3000);
+</script>
+{% endif %}
+{% endwith %}

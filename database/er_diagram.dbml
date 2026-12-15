@@ -1,0 +1,95 @@
+// Smart Building Maintenance - ER diagram
+// วางโค้ดนี้ใน https://dbdiagram.io ได้เลย (แปลงจาก database/schema.sql)
+// CHECK constraint ของ SQLite ไม่มีใน DBML จึงเขียนไว้ใน note ของคอลัมน์
+
+Project SmartBuildingMaintenance {
+  database_type: 'SQLite'
+  Note: 'ระบบแจ้งซ่อมอุปกรณ์ในอาคาร'
+}
+
+Table Buildings {
+  building_id   integer [pk, increment]
+  building_name text    [not null, unique]
+  total_floors  integer [note: 'CHECK (total_floors > 0)']
+  address       text
+  Note: 'อาคาร'
+}
+
+Table Rooms {
+  room_id     integer [pk, increment]
+  building_id integer [not null]
+  room_number text    [not null]
+  floor       integer
+  room_type   text
+  indexes {
+    (building_id, room_number) [unique, note: 'ห้ามเลขห้องซ้ำในอาคารเดียวกัน']
+  }
+  Note: 'ห้องในอาคาร'
+}
+
+Table Categories {
+  category_id   integer [pk, increment]
+  category_name text    [not null, unique]
+  Note: 'ประเภทอุปกรณ์ / สายงานซ่อม (ใช้ร่วมกันทั้ง Assets และ Technicians)'
+}
+
+Table Assets {
+  asset_id      integer [pk, increment]
+  room_id       integer [not null]
+  asset_name    text    [not null]
+  category_id   integer [not null]
+  serial_number text    [unique]
+  purchase_date date
+  status        text    [not null, default: 'Active', note: 'CHECK: Active / Broken / Retired (Retired = เลิกใช้งาน)']
+  Note: 'อุปกรณ์ที่ติดตั้งในห้อง'
+}
+
+Table Employees {
+  employee_id integer [pk, increment]
+  full_name   text    [not null]
+  department  text
+  phone       text
+  email       text    [unique]
+  is_active   integer [not null, default: 1, note: 'CHECK (is_active IN (0, 1)) soft delete: 0 = ถูกลบ']
+  Note: 'พนักงานผู้แจ้งซ่อม'
+}
+
+Table Technicians {
+  technician_id integer [pk, increment]
+  full_name     text    [not null]
+  phone         text
+  Note: 'ช่างซ่อม (ประเภทที่ถนัดอยู่ใน Technician_Categories)'
+}
+
+Table Technician_Categories {
+  technician_id integer [not null]
+  category_id   integer [not null]
+  indexes {
+    (technician_id, category_id) [pk]
+  }
+  Note: 'junction table ของ M:N: ช่าง 1 คนซ่อมได้หลายประเภท และ 1 ประเภทมีช่างได้หลายคน'
+}
+
+Table Maintenance_Requests {
+  request_id        integer [pk, increment]
+  asset_id          integer [not null]
+  employee_id       integer [not null]
+  technician_id     integer [note: 'NULL = ยังไม่มอบหมายช่าง']
+  issue_description text    [not null]
+  priority          text    [not null, default: 'Medium', note: 'CHECK: Low / Medium / High']
+  status            text    [not null, default: 'Pending', note: 'CHECK: Pending / In Progress / Completed']
+  request_date      date    [not null]
+  completed_date    date    [note: 'NULL จนกว่างานจะเสร็จ']
+  Note: 'ใบแจ้งซ่อม (ตารางหลัก)'
+}
+
+// ---------- Relationships (ทุก FK ใน schema.sql) ----------
+// > = many-to-one (ฝั่งซ้ายคือ "หลายแถว" ที่ถือ FK)
+Ref: Rooms.building_id > Buildings.building_id
+Ref: Assets.room_id > Rooms.room_id
+Ref: Assets.category_id > Categories.category_id
+Ref: Technician_Categories.technician_id > Technicians.technician_id [delete: cascade]
+Ref: Technician_Categories.category_id > Categories.category_id [delete: cascade]
+Ref: Maintenance_Requests.asset_id > Assets.asset_id
+Ref: Maintenance_Requests.employee_id > Employees.employee_id
+Ref: Maintenance_Requests.technician_id > Technicians.technician_id

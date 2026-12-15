@@ -1,0 +1,128 @@
+{# ส่วนฟอร์มเพิ่ม/แก้ไขใบแจ้งซ่อม ใช้ร่วมกัน 2 ที่:
+   - request_form.html (เปิดลิงก์ตรง /requests/add, /requests/edit/<id>)
+   - popup <dialog> ในหน้า requests.html (โหลดผ่าน fetch, modal=True)
+   action ใช้ request.path จึงส่งกลับ route เดิมเสมอ #}
+{# r = ค่าปัจจุบันของฟอร์ม (จาก DB หรือที่ผู้ใช้เพิ่งกรอก), errors = {ชื่อช่อง: ข้อความ}
+   แปลงเป็น string ก่อนเทียบ เพราะค่าจาก DB เป็น int แต่ค่าจากฟอร์มเป็น str #}
+{% macro field_error(name) %}
+  {% if errors[name] %}<p id="{{ name }}-error" class="mt-1.5 text-sm text-red-600">{{ errors[name] }}</p>{% endif %}
+{% endmacro %}
+{% macro err_attrs(name) %}{% if errors[name] %}aria-invalid="true" aria-describedby="{{ name }}-error"{% endif %}{% endmacro %}
+
+{% if modal %}
+<div class="mb-5 pr-8">
+  <h2 id="form-dialog-title" class="text-lg font-semibold">{{ title }}</h2>
+  <p class="mt-1 text-sm text-gray-500">ช่องที่มีเครื่องหมาย <span class="text-red-600">*</span> จำเป็นต้องกรอก</p>
+</div>
+{# flash จาก save_request() (เช่น ผิด constraint ของ DB) ต้องแสดงใน popup ไม่งั้นจะไปโผล่หน้าถัดไป #}
+{% include "partials/flash.html" %}
+{% endif %}
+
+{% if errors %}
+<div class="mb-4 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">
+  กรุณาตรวจสอบข้อมูลที่ไม่ถูกต้องด้านล่าง
+</div>
+{% endif %}
+
+<form method="post" action="{{ request.path }}" class="{{ 'space-y-5' if modal else 'card space-y-5 p-6' }}" novalidate>
+  <div>
+    <label for="asset_id" class="label">อุปกรณ์ <span class="text-red-600">*</span></label>
+    <select id="asset_id" name="asset_id" class="input {{ 'input-error' if errors.asset_id }}" {{ err_attrs('asset_id') }}>
+      <option value="">เลือกอุปกรณ์</option>
+      {% for a in assets %}
+      <option value="{{ a.asset_id }}" data-category="{{ a.category_id }}" {% if a.asset_id|string == r.asset_id|string %}selected{% endif %}>
+        {{ a.asset_name }} — ห้อง {{ a.room_number }}, {{ a.building_name }}{% if a.status == 'Retired' %} (เลิกใช้งานแล้ว){% endif %}
+      </option>
+      {% endfor %}
+    </select>
+    {{ field_error('asset_id') }}
+  </div>
+
+  <div class="grid gap-5 sm:grid-cols-2">
+    <div>
+      <label for="employee_id" class="label">ผู้แจ้ง <span class="text-red-600">*</span></label>
+      <select id="employee_id" name="employee_id" class="input {{ 'input-error' if errors.employee_id }}" {{ err_attrs('employee_id') }}>
+        <option value="">เลือกผู้แจ้ง</option>
+        {% for e in employees %}
+        <option value="{{ e.employee_id }}" {% if e.employee_id|string == r.employee_id|string %}selected{% endif %}>
+          {{ e.full_name }} ({{ e.department }}){% if not e.is_active %} — ถูกลบแล้ว{% endif %}
+        </option>
+        {% endfor %}
+      </select>
+      {{ field_error('employee_id') }}
+    </div>
+
+    <div>
+      <label for="technician_id" class="label">ช่างผู้รับผิดชอบ</label>
+      <select id="technician_id" name="technician_id" class="input">
+        <option value="">ยังไม่มอบหมาย</option>
+        {% for t in technicians %}
+        {# data-categories = category_id ที่ช่างถนัด คั่นด้วย , ใช้จัดกลุ่มด้วย JavaScript ด้านล่าง #}
+        <option value="{{ t.technician_id }}" data-categories="{{ t.category_ids or '' }}" {% if t.technician_id|string == r.technician_id|string %}selected{% endif %}>
+          {{ t.full_name }}{% if t.category_names %} ({{ t.category_names }}){% endif %}
+        </option>
+        {% endfor %}
+      </select>
+    </div>
+  </div>
+
+  <div>
+    <label for="issue_description" class="label">รายละเอียดปัญหา <span class="text-red-600">*</span></label>
+    <textarea id="issue_description" name="issue_description" rows="4"
+              class="input {{ 'input-error' if errors.issue_description }}" {{ err_attrs('issue_description') }}
+              placeholder="เช่น แอร์ไม่เย็น มีแต่ลมออก">{{ r.issue_description or '' }}</textarea>
+    {{ field_error('issue_description') }}
+  </div>
+
+  <div class="grid gap-5 sm:grid-cols-2">
+    <div>
+      <label for="priority" class="label">ความสำคัญ <span class="text-red-600">*</span></label>
+      <select id="priority" name="priority" class="input {{ 'input-error' if errors.priority }}" {{ err_attrs('priority') }}>
+        {% for p in priorities %}
+        <option value="{{ p }}" {% if p == r.priority %}selected{% endif %}>{{ PRIORITY_LABELS[p] }}</option>
+        {% endfor %}
+      </select>
+      {{ field_error('priority') }}
+    </div>
+
+    {# แจ้งใหม่: ไม่มีช่องสถานะ ระบบตั้งให้เองตามช่าง (กฎอยู่ใน read_form() ของ app.py) #}
+    {% if editing %}
+    <div>
+      <label for="status" class="label">สถานะ <span class="text-red-600">*</span></label>
+      <select id="status" name="status" class="input {{ 'input-error' if errors.status }}" {{ err_attrs('status') }}>
+        <option value="auto" {% if r.status != 'Completed' %}selected{% endif %}>ตามช่าง (อัตโนมัติ)</option>
+        <option value="Completed" {% if r.status == 'Completed' %}selected{% endif %}>{{ STATUS_LABELS['Completed'] }}</option>
+      </select>
+      {% if errors.status %}{{ field_error('status') }}{% endif %}
+      <p class="mt-1.5 text-xs text-gray-500">
+        อัตโนมัติ: ยังไม่มอบหมายช่าง = {{ STATUS_LABELS['Pending'] }}, มีช่าง = {{ STATUS_LABELS['In Progress'] }}<br>
+        เลือก "{{ STATUS_LABELS['Completed'] }}" เมื่อผู้แจ้งยืนยันว่าใช้งานได้แล้ว (ต้องมีช่าง)
+      </p>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="grid gap-5 sm:grid-cols-2">
+    <div>
+      <label for="request_date" class="label">วันที่แจ้ง <span class="text-red-600">*</span></label>
+      <input type="date" id="request_date" name="request_date" value="{{ r.request_date or '' }}"
+             class="input {{ 'input-error' if errors.request_date }}" {{ err_attrs('request_date') }}>
+      {{ field_error('request_date') }}
+    </div>
+
+    {% if editing %}
+    <div>
+      <label for="completed_date" class="label">วันที่ซ่อมเสร็จ</label>
+      <input type="date" id="completed_date" name="completed_date" value="{{ r.completed_date or '' }}"
+             class="input {{ 'input-error' if errors.completed_date }}" {{ err_attrs('completed_date') }}>
+      {% if errors.completed_date %}{{ field_error('completed_date') }}
+      {% else %}<p class="mt-1.5 text-xs text-gray-500">ใช้เมื่อสถานะเป็น "{{ STATUS_LABELS['Completed'] }}" ถ้าเป็นสถานะอื่นจะถูกล้างเมื่อบันทึก</p>{% endif %}
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="flex justify-end gap-2 border-t border-gray-100 pt-5">
+    <a href="{{ url_for('request_list') }}" class="btn btn-secondary" data-close-dialog>ยกเลิก</a>
+    <button type="submit" class="btn btn-primary">บันทึก</button>
+  </div>
+</form>

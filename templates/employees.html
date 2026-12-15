@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}พนักงาน{% endblock %}
+{% block content %}
+<div class="mb-6 flex flex-wrap items-center justify-between gap-3">
+  <div>
+    <h1 class="text-xl font-semibold">พนักงาน</h1>
+    <p class="mt-1 text-sm text-gray-500">
+      ผู้แจ้งซ่อม {{ employees|length }} คน{% if not show_deleted and deleted_count %} (ซ่อนที่ถูกลบ {{ deleted_count }} คน){% endif %}
+    </p>
+  </div>
+  <a href="{{ url_for('employee_add') }}" class="btn btn-primary" data-modal-form>เพิ่มพนักงาน</a>
+</div>
+
+{% if deleted_count %}
+<div class="mb-4">
+  {% if show_deleted %}
+  <a href="{{ url_for('employee_list') }}" class="btn btn-secondary">ซ่อนที่ถูกลบ</a>
+  {% else %}
+  <a href="{{ url_for('employee_list', show_deleted=1) }}" class="btn btn-secondary">แสดงที่ถูกลบ ({{ deleted_count }})</a>
+  {% endif %}
+</div>
+{% endif %}
+
+<div class="card relative overflow-hidden">  {# relative: กัน .sr-only (absolute) ในหัวตารางหลุดออกนอกกรอบ #}
+  {% if employees %}
+  <div class="overflow-x-auto">
+    <table class="min-w-full divide-y divide-gray-200">
+      <thead class="bg-gray-50">
+        <tr>
+          <th class="th">ชื่อ-นามสกุล</th>
+          <th class="th">หน่วยงาน</th>
+          <th class="th">เบอร์โทร</th>
+          <th class="th">อีเมล</th>
+          <th class="th text-right">แจ้งซ่อม (ครั้ง)</th>
+          <th class="th"><span class="sr-only">จัดการ</span></th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-gray-100">
+        {% for emp in employees %}
+        <tr class="hover:bg-gray-50 {{ 'text-gray-400' if not emp.is_active }}">
+          <td class="td min-w-44">
+            <span class="{{ 'text-gray-500' if not emp.is_active else 'font-medium text-gray-900' }}">{{ emp.full_name }}</span>
+            {% if not emp.is_active %}<span class="badge ml-1 bg-gray-50 text-gray-600 ring-gray-500/20">ถูกลบ</span>{% endif %}
+          </td>
+          <td class="td whitespace-nowrap">{{ emp.department or '-' }}</td>
+          <td class="td whitespace-nowrap">{{ emp.phone or '-' }}</td>
+          <td class="td whitespace-nowrap">{{ emp.email or '-' }}</td>
+          <td class="td text-right tabular-nums">{{ emp.request_count }}</td>
+          <td class="td whitespace-nowrap text-right">
+            <a href="{{ url_for('employee_edit', employee_id=emp.employee_id) }}" class="btn btn-secondary btn-sm" data-modal-form>แก้ไข</a>
+            {% if emp.is_active %}
+            <form method="post" action="{{ url_for('employee_delete', employee_id=emp.employee_id) }}" class="inline"
+                  {# ข้อความอยู่ใน data-confirm (autoescape ปลอดภัย) ไม่ใส่ชื่อในสตริง JS ตรงๆ เพราะชื่อที่มี ' จะทำ JS พัง/ถูกแทรกโค้ดได้ #}
+                  data-confirm="ต้องการลบ {{ emp.full_name }} ใช่หรือไม่? ใบแจ้งซ่อมเดิมของคนนี้จะยังอยู่ และกู้คืนได้ภายหลัง"
+                  onsubmit="return confirm(this.dataset.confirm);">
+              <input type="hidden" name="show_deleted" value="{{ '1' if show_deleted }}">
+              <button type="submit" class="btn btn-sm border border-gray-300 bg-white text-red-600 hover:bg-red-50">ลบ</button>
+            </form>
+            {% else %}
+            <form method="post" action="{{ url_for('employee_restore', employee_id=emp.employee_id) }}" class="inline">
+              <input type="hidden" name="show_deleted" value="1">
+              <button type="submit" class="btn btn-secondary btn-sm">กู้คืน</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="px-6 py-14 text-center">
+    <p class="text-sm font-medium text-gray-900">ยังไม่มีพนักงาน</p>
+    <p class="mt-1 text-sm text-gray-500">เพิ่มพนักงานเพื่อให้เลือกเป็นผู้แจ้งซ่อมได้</p>
+    <a href="{{ url_for('employee_add') }}" class="btn btn-primary mt-4" data-modal-form>เพิ่มพนักงาน</a>
+  </div>
+  {% endif %}
+</div>
+
+{% set dialog_new_url = url_for('employee_add') %}
+{% include "partials/form_dialog.html" %}
+{% endblock %}

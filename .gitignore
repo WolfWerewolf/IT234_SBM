@@ -1,0 +1,18 @@
+# Python
+__pycache__/
+*.py[cod]
+
+# Virtual environment
+venv/
+.venv/
+
+# Secrets
+.env
+
+# NOTE: ห้าม ignore Smart_Office.db — ต้องส่งอาจารย์และใช้ตอน deploy
+
+# Prompt
+prompts.md
+
+# สคริปต์คลิป (ใช้ส่วนตัว)
+clip_script.md

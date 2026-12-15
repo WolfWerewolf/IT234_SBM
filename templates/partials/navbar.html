@@ -1,0 +1,23 @@
+{% set nav_items = [
+  ('dashboard', 'Dashboard', request.endpoint == 'dashboard'),
+  ('request_list', 'ใบแจ้งซ่อม', request.endpoint in ('request_list', 'request_add', 'request_edit')),
+  ('asset_list', 'อุปกรณ์', request.endpoint == 'asset_list'),
+  ('employee_list', 'พนักงาน', request.endpoint and request.endpoint.startswith('employee_')),
+] %}
+<header class="border-b border-gray-200 bg-white">
+  <div class="mx-auto flex h-14 max-w-screen-2xl items-center gap-3 px-4 sm:gap-6 sm:px-6">
+    {# จอมือถือซ่อนชื่อระบบ ให้เมนู 4 รายการพอดีจอ (เมนู Dashboard ไปหน้าเดียวกันอยู่แล้ว) #}
+    <a href="{{ url_for('dashboard') }}" class="hidden shrink-0 text-sm font-semibold text-gray-900 sm:inline">
+      Smart Building Maintenance
+    </a>
+    <nav class="flex gap-1 overflow-x-auto" aria-label="เมนูหลัก">
+      {% for endpoint, label, active in nav_items %}
+      <a href="{{ url_for(endpoint) }}"
+         {% if active %}aria-current="page"{% endif %}
+         class="rounded-md px-2.5 py-1.5 text-sm whitespace-nowrap sm:px-3 {{ 'bg-indigo-50 font-medium text-indigo-700' if active else 'text-gray-600 hover:bg-gray-100 hover:text-gray-900' }}">
+        {{ label }}
+      </a>
+      {% endfor %}
+    </nav>
+  </div>
+</header>

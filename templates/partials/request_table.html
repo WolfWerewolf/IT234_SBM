@@ -1,0 +1,104 @@
+{# ตารางใบแจ้งซ่อม ใช้ร่วมกันใน index.html และ requests.html
+   ตัวแปร: requests, show_actions (แสดงปุ่มแก้ไข/ลบ), filtered (กำลังค้นหา/กรองอยู่หรือไม่),
+           techs_by_category ({category_id: [ช่างตรงสาย]} สำหรับมอบหมายช่างจากตาราง)
+   งานด่วนจากตาราง (ทั้ง 2 หน้า): มอบหมายช่าง (แถว Pending) และปิดงาน (แถว In Progress)
+   ส่ง next = URL ปัจจุบัน ให้ app.py พากลับหน้าเดิมพร้อมคำค้นหา/ตัวกรอง #}
+{% set status_badge = {
+  'Pending': 'bg-yellow-50 text-yellow-800 ring-yellow-600/20',
+  'In Progress': 'bg-sky-50 text-sky-700 ring-sky-600/20',
+  'Completed': 'bg-green-50 text-green-700 ring-green-600/20',
+} %}
+<div class="card relative overflow-hidden">  {# relative: กัน .sr-only (absolute) ในหัวตารางหลุดออกนอกกรอบ ทำให้มือถือเลื่อนข้างได้ #}
+  {% if requests %}
+  <div class="overflow-x-auto">
+    <table class="min-w-full divide-y divide-gray-200">
+      <thead class="bg-gray-50">
+        <tr>
+          <th class="th">เลขที่</th>
+          <th class="th">อุปกรณ์ / สถานที่</th>
+          <th class="th">ปัญหา</th>
+          <th class="th">ผู้แจ้ง</th>
+          <th class="th">ช่าง</th>
+          <th class="th">ความสำคัญ</th>
+          <th class="th">สถานะ</th>
+          <th class="th">วันที่แจ้ง</th>
+          <th class="th">วันที่เสร็จ</th>
+          <th class="th"><span class="sr-only">จัดการ</span></th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-gray-100">
+        {% for r in requests %}
+        <tr class="hover:bg-gray-50">
+          <td class="td whitespace-nowrap text-gray-500">#{{ r.request_id }}</td>
+          <td class="td min-w-48">
+            <div class="font-medium text-gray-900">{{ r.asset_name }}</div>
+            <div class="text-xs text-gray-500">ห้อง {{ r.room_number }} · {{ r.building_name }}</div>
+          </td>
+          <td class="td min-w-56">{{ r.issue_description }}</td>
+          <td class="td whitespace-nowrap">{{ r.employee_name }}</td>
+          <td class="td whitespace-nowrap">
+            {% if r.status == 'Pending' %}
+              {% set techs = techs_by_category.get(r.category_id) %}
+              {% if techs %}
+              {# เลือกแล้วส่งทันที (มอบหมาย = เปลี่ยนเป็นกำลังซ่อม) #}
+              <form method="post" action="{{ url_for('request_assign', request_id=r.request_id) }}">
+                <input type="hidden" name="next" value="{{ request.full_path }}">
+                <select name="technician_id" class="input w-auto min-w-36 py-1 text-xs"
+                        aria-label="มอบหมายช่างให้ใบแจ้งซ่อม #{{ r.request_id }}" onchange="this.form.submit()">
+                  <option value="" selected disabled>มอบหมายช่าง</option>
+                  {% for t in techs %}<option value="{{ t.technician_id }}">{{ t.full_name }}</option>{% endfor %}
+                </select>
+                <noscript><button type="submit" class="btn btn-secondary btn-sm mt-1">บันทึก</button></noscript>
+              </form>
+              {% else %}
+              <span class="text-gray-400">ไม่มีช่างตรงสาย</span>
+              {% endif %}
+            {% elif r.technician_name %}{{ r.technician_name }}
+            {% else %}<span class="text-gray-400">ยังไม่มอบหมาย</span>{% endif %}
+          </td>
+          <td class="td whitespace-nowrap {{ 'font-medium text-red-600' if r.priority == 'High' else '' }}">
+            {{ PRIORITY_LABELS[r.priority] }}
+          </td>
+          <td class="td"><span class="badge {{ status_badge[r.status] }}">{{ STATUS_LABELS[r.status] }}</span></td>
+          <td class="td whitespace-nowrap">{{ r.request_date|thai_date }}</td>
+          <td class="td whitespace-nowrap">{{ r.completed_date|thai_date }}</td>
+          <td class="td whitespace-nowrap text-right">
+            {% if r.status == 'In Progress' %}
+            <form method="post" action="{{ url_for('request_complete', request_id=r.request_id) }}" class="inline"
+                  onsubmit="return confirm('ยืนยันปิดงานใบแจ้งซ่อม #{{ r.request_id }}?\nสถานะจะเป็น &quot;เสร็จสิ้น&quot; และวันที่เสร็จเป็นวันนี้');">
+              <input type="hidden" name="next" value="{{ request.full_path }}">
+              <button type="submit" class="btn btn-sm border border-green-600/30 bg-white text-green-700 hover:bg-green-50">เสร็จสิ้น</button>
+            </form>
+            {% endif %}
+            {% if show_actions %}
+            <a href="{{ url_for('request_edit', request_id=r.request_id) }}" class="btn btn-secondary btn-sm" data-modal-form>แก้ไข</a>
+            <form method="post" action="{{ url_for('request_delete', request_id=r.request_id) }}" class="inline"
+                  onsubmit="return confirm('ต้องการลบใบแจ้งซ่อม #{{ r.request_id }} ใช่หรือไม่?\nลบแล้วไม่สามารถกู้คืนได้');">
+              <button type="submit" class="btn btn-sm border border-gray-300 bg-white text-red-600 hover:bg-red-50">ลบ</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% elif filtered %}
+  <div class="px-6 py-14 text-center">
+    <p class="text-sm font-medium text-gray-900">ไม่พบใบแจ้งซ่อมที่ตรงกับเงื่อนไข</p>
+    <p class="mt-1 text-sm text-gray-500">ลองเปลี่ยนคำค้นหาหรือสถานะ</p>
+    <a href="{{ url_for('request_list') }}" class="btn btn-secondary mt-4">ล้างตัวกรอง</a>
+  </div>
+  {% else %}
+  <div class="px-6 py-14 text-center">
+    <p class="text-sm font-medium text-gray-900">ยังไม่มีใบแจ้งซ่อม</p>
+    <p class="mt-1 text-sm text-gray-500">เมื่อมีการแจ้งซ่อม รายการจะแสดงที่นี่</p>
+    {# หน้า /requests (show_actions) เปิด popup; Dashboard พาไป /requests แล้วเปิด popup #}
+    {% if show_actions %}
+    <a href="{{ url_for('request_add') }}" class="btn btn-primary mt-4" data-modal-form>แจ้งซ่อมใหม่</a>
+    {% else %}
+    <a href="{{ url_for('request_list', new=1) }}" class="btn btn-primary mt-4">แจ้งซ่อมใหม่</a>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>

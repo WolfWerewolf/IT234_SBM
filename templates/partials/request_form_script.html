@@ -1,0 +1,37 @@
+<script>
+  // จัด dropdown ช่างเป็น 2 กลุ่มตามประเภทของอุปกรณ์ที่เลือก: "ช่างตรงสาย" อยู่บน "ช่างอื่นๆ" อยู่ล่าง
+  // ช่างทุกคนยังเลือกได้ แค่เรียงให้ช่างตรงสายหาง่ายขึ้น
+  // เรียกใหม่ทุกครั้งที่ใส่ฟอร์มลงหน้า (หน้าแยก: ตอนโหลด, popup: หลัง fetch)
+  window.initRequestForm = function (root) {
+    var assetSelect = root.querySelector('#asset_id');
+    var techSelect = root.querySelector('#technician_id');
+    var unassigned = techSelect.options[0];  // "ยังไม่มอบหมาย" อยู่บนสุดเสมอ
+    var techOptions = Array.prototype.slice.call(techSelect.options, 1);
+
+    function regroup() {
+      var asset = assetSelect.options[assetSelect.selectedIndex];
+      var category = asset ? asset.dataset.category : '';
+      var selected = techSelect.value;  // ย้าย option แล้วค่าที่เลือกไว้อาจหลุด จึงจำไว้คืนทีหลัง
+      techSelect.replaceChildren(unassigned);
+      if (!category) {  // ยังไม่เลือกอุปกรณ์: แสดงรายการเดียว ไม่แบ่งกลุ่ม
+        techOptions.forEach(function (opt) { techSelect.appendChild(opt); });
+        techSelect.value = selected;
+        return;
+      }
+      var matched = document.createElement('optgroup');
+      matched.label = 'ช่างตรงสาย';
+      var others = document.createElement('optgroup');
+      others.label = 'ช่างอื่นๆ';
+      techOptions.forEach(function (opt) {
+        var cats = opt.dataset.categories ? opt.dataset.categories.split(',') : [];
+        (cats.indexOf(category) !== -1 ? matched : others).appendChild(opt);
+      });
+      if (matched.children.length) techSelect.appendChild(matched);
+      if (others.children.length) techSelect.appendChild(others);
+      techSelect.value = selected;
+    }
+
+    assetSelect.addEventListener('change', regroup);
+    regroup();  // หน้าแก้ไข: จัดกลุ่มตามอุปกรณ์ที่เลือกไว้ตั้งแต่เปิดฟอร์ม
+  };
+</script>

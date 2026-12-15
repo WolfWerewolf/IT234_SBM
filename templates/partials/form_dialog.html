@@ -1,0 +1,77 @@
+{# popup ฟอร์มเพิ่ม/แก้ไข ใช้ร่วมกันในหน้า requests.html และ employees.html
+   - ปุ่ม/ลิงก์ที่มี data-modal-form: โหลดฟอร์มจาก href (route เดิม) ผ่าน fetch แล้วเปิด popup
+   - ถ้าปิด JavaScript ปุ่มต่างๆ ยังเป็นลิงก์ไปหน้าฟอร์มแยกได้ตามปกติ
+   - ตัวแปร: dialog_new_url = ฟอร์มที่จะเปิดทันทีเมื่อ URL มี ?new=1 #}
+<dialog id="form-dialog" aria-labelledby="form-dialog-title"
+        class="m-auto w-[calc(100%-2rem)] max-w-2xl max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-lg border border-gray-200 bg-white p-0 text-gray-900 backdrop:bg-gray-900/40">
+  <button type="button" class="absolute top-4 right-4 rounded-md p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700"
+          aria-label="ปิด" data-close-dialog>&times;</button>
+  <div class="p-6" data-dialog-body></div>
+</dialog>
+
+<script>
+  (function () {
+    var dialog = document.getElementById('form-dialog');
+    var body = dialog.querySelector('[data-dialog-body]');
+    var headers = { 'X-Partial': '1' };  // บอก app.py ให้ตอบเฉพาะส่วนฟอร์ม
+
+    function show(html) {
+      body.innerHTML = html;
+      // หน้าใบแจ้งซ่อม: จัดกลุ่มช่างตรงสายใหม่ทุกครั้งที่ใส่ฟอร์ม (หน้าอื่นไม่มีฟังก์ชันนี้)
+      if (window.initRequestForm) initRequestForm(body);
+      if (!dialog.open) dialog.showModal();
+      var invalid = body.querySelector('[aria-invalid="true"]');
+      if (invalid) invalid.focus();
+    }
+
+    function openForm(url) {
+      fetch(url, { headers: headers })
+        .then(function (res) {
+          if (!res.ok) throw new Error(res.status);
+          return res.text();
+        })
+        .then(show)
+        .catch(function () { location.href = url; });  // โหลดไม่ได้: ไปหน้าฟอร์มแยกแทน
+    }
+
+    // ปุ่มแจ้งซ่อมใหม่ / แก้ไข
+    document.addEventListener('click', function (e) {
+      var link = e.target.closest('[data-modal-form]');
+      if (!link) return;
+      e.preventDefault();
+      openForm(link.href);
+    });
+
+    // ส่งฟอร์มใน popup: สำเร็จ = app.py redirect -> โหลดหน้าใหม่ให้เห็นรายการและ flash
+    // validate ไม่ผ่าน = app.py ตอบฟอร์มพร้อม error -> แสดงใน popup เดิม (ค่าที่กรอกยังอยู่)
+    body.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var form = e.target;
+      fetch(form.action, { method: 'POST', body: new FormData(form), headers: headers, redirect: 'manual' })
+        .then(function (res) {
+          if (res.type === 'opaqueredirect') { location.reload(); return; }
+          if (!res.ok) throw new Error(res.status);
+          return res.text().then(show);
+        })
+        .catch(function () { form.submit(); });  // ผิดพลาด: ส่งแบบปกติแทน
+    });
+
+    // ปิด: ปุ่มยกเลิก/กากบาท, คลิกพื้นหลัง (Esc ปิดได้เองจาก <dialog>)
+    dialog.addEventListener('click', function (e) {
+      if (e.target === dialog || e.target.closest('[data-close-dialog]')) {
+        e.preventDefault();
+        dialog.close();
+      }
+    });
+    // close event มาแบบ async: ถ้าเปิด popup ใหม่ไปแล้วอย่าล้างเนื้อหา
+    dialog.addEventListener('close', function () { if (!dialog.open) body.innerHTML = ''; });
+
+    // ?new=1 (เช่น ปุ่ม "แจ้งซ่อมใหม่" บน Dashboard): เปิด popup ฟอร์มเพิ่มทันที
+    var params = new URLSearchParams(location.search);
+    if (params.has('new')) {
+      params.delete('new');
+      history.replaceState(null, '', location.pathname + (params.toString() ? '?' + params : ''));
+      openForm('{{ dialog_new_url }}');
+    }
+  })();
+</script>
