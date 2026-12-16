@@ -16,3 +16,8 @@ prompts.md
 
 # สคริปต์คลิป (ใช้ส่วนตัว)
 clip_script.md
+
+# ไฟล์ zip ส่งงาน
+*.zip
+# รายงาน (ส่งแยก)
+IT234_SBM_Report.*

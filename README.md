@@ -2,13 +2,15 @@
 
 ระบบแจ้งซ่อมอุปกรณ์ในอาคาร พัฒนาด้วย Flask + SQLite
 
-## สมาชิกกลุ่ม
+## สมาชิก
 
-| รหัสนักศึกษา | ชื่อ-นามสกุล | หน้าที่ |
-|---|---|---|
-| xxxxxxxxxx | ชื่อ นามสกุล | |
-| xxxxxxxxxx | ชื่อ นามสกุล | |
-| xxxxxxxxxx | ชื่อ นามสกุล | |
+| ชื่อ-นามสกุล | หน้าที่ |
+|---|---|
+| Suttipong Koomsiri | ทำทุกส่วน (หัวหน้าโครงงาน) |
+
+## ER Diagram
+
+![ER Diagram](docs/er_diagram.png)
 
 ## วิธีติดตั้ง
 
@@ -46,7 +48,7 @@ python app.py
 ## โครงสร้างโฟลเดอร์
 
 ```
-IT234_ชื่อกลุ่ม/
+IT234_SBM/
 ├── app.py                  # ไฟล์หลักรัน Flask
 ├── Smart_Office.db         # ฐานข้อมูล SQLite
 ├── requirements.txt        # รายการแพ็กเกจ Python
@@ -64,11 +66,10 @@ IT234_ชื่อกลุ่ม/
 │   ├── css/
 │   └── img/
 └── docs/
-    ├── er_diagram.png
-    ├── screenshots/        # ภาพหน้าจอสำหรับรายงาน
-    └── AI_LOG.md           # บันทึก prompt และจุดที่แก้โค้ด
+    ├── er_diagram.png      # ภาพ ER จาก dbdiagram.io
+    └── screenshots/        # ภาพหน้าจอสำหรับรายงาน
 ```
 
 ## ลิงก์เว็บที่ deploy
 
-- PythonAnywhere: _(ยังไม่ได้ deploy)_
+- PythonAnywhere: https://wolfwerewolf.pythonanywhere.com
